@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>ModRar-Setup</AssemblyName>
+    <RootNamespace>ModRar.Setup</RootNamespace>
+    <StartupObject>ModRar.Setup.SetupProgram</StartupObject>
+    <ApplicationIcon>..\ModRar\Assets\ModRar.ico</ApplicationIcon>
+    <ApplicationManifest>setup.manifest</ApplicationManifest>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <Optimize>true</Optimize>
+    <DebugType>none</DebugType>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <NoWarn>$(NoWarn);CS1998;CS0649;CS0168;CS4014</NoWarn>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+
+    <Version>1.0.0</Version>
+    <FileVersion>1.0.0.0</FileVersion>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <Product>ModRar</Product>
+    <AssemblyTitle>ModRar Setup</AssemblyTitle>
+    <Description>ModRar Setup</Description>
+    <Company>ModRar</Company>
+    <Copyright>Copyright © 2026 ModRar</Copyright>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+
+  <!-- shared with the app: same look, same strings, same Explorer registration code -->
+  <ItemGroup>
+    <Compile Include="..\ModRar\Core\Loc.cs" Link="Shared\Loc.cs" />
+    <Compile Include="..\ModRar\Core\Theme.cs" Link="Shared\Theme.cs" />
+    <Compile Include="..\ModRar\Core\Native.cs" Link="Shared\Native.cs" />
+    <Compile Include="..\ModRar\Core\Shell.cs" Link="Shared\Shell.cs" />
+    <Compile Include="..\ModRar\Core\Archive.cs" Link="Shared\Archive.cs" />
+    <Compile Include="..\ModRar\UI\Ui.cs" Link="Shared\Ui.cs" />
+    <Compile Include="..\ModRar\UI\Dialogs.cs" Link="Shared\Dialogs.cs" />
+    <Page Include="..\ModRar\Themes\Styles.xaml" Link="Themes\Styles.xaml" />
+    <Resource Include="..\ModRar\Assets\ModRar.png" Link="Assets\ModRar.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+  </ItemGroup>
+
+  <!-- the app itself (ModRar.exe + Engine), packed by the build into payload.zip -->
+  <ItemGroup Condition="Exists('payload.zip')">
+    <EmbeddedResource Include="payload.zip" LogicalName="payload.zip" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

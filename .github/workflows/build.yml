@@ -1,0 +1,82 @@
+# Builds ModRar in the cloud and attaches the installer to the release.
+# Runs when a release is published (and can be started by hand from the Actions tab).
+name: Build
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      # The engine: the official 7-Zip (free, LGPL). Taken from 7-zip.org, unpacked without installing.
+      - name: Get the 7-Zip engine
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $page = (Invoke-WebRequest 'https://www.7-zip.org/download.html' -UseBasicParsing).Content
+          $msi = [regex]::Matches($page, 'a/7z\d{4}-x64\.msi') | Select-Object -First 1 -ExpandProperty Value
+          if (-not $msi) { throw '7-Zip download link not found' }
+          Write-Host "7-Zip: $msi"
+          Invoke-WebRequest "https://www.7-zip.org/$msi" -OutFile 7z.msi -UseBasicParsing
+          $x = Join-Path $PWD '7zx'
+          Start-Process msiexec.exe -ArgumentList '/a', "`"$PWD\7z.msi`"", '/qn', "TARGETDIR=`"$x`"" -Wait -NoNewWindow
+          $exe = Get-ChildItem $x -Recurse -Filter 7z.exe | Select-Object -First 1
+          if (-not $exe) { throw '7z.exe not found in the msi' }
+          $src = $exe.DirectoryName
+          New-Item -ItemType Directory -Force engine | Out-Null
+          foreach ($f in '7z.exe', '7z.dll', '7z.sfx', 'License.txt') {
+            if (Test-Path "$src\$f") { Copy-Item "$src\$f" engine\ } else { Write-Host "missing: $f" }
+          }
+          if (-not (Test-Path engine\7z.dll)) { throw '7z.dll missing' }
+          Get-ChildItem engine
+
+      - name: Build ModRar
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet build ModRar/ModRar.csproj -c Release -o out/ModRar
+          if ($LASTEXITCODE -ne 0) { throw 'ModRar build failed' }
+          New-Item -ItemType Directory -Force out/ModRar/Engine | Out-Null
+          Copy-Item engine/* out/ModRar/Engine/
+          Get-ChildItem out/ModRar -Include *.pdb, *.xml -Recurse | Remove-Item -Force
+          # payload for the installer
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::CreateFromDirectory("$PWD/out/ModRar", "$PWD/Setup/payload.zip", [IO.Compression.CompressionLevel]::Optimal, $false)
+          # portable version too
+          [IO.Compression.ZipFile]::CreateFromDirectory("$PWD/out/ModRar", "$PWD/ModRar-Portable.zip", [IO.Compression.CompressionLevel]::Optimal, $true)
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet build Setup/Setup.csproj -c Release -o out/Setup
+          if ($LASTEXITCODE -ne 0) { throw 'Setup build failed' }
+          Copy-Item out/Setup/ModRar-Setup.exe ModRar-Setup.exe
+          Get-Item ModRar-Setup.exe, ModRar-Portable.zip | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modrar
+          path: |
+            ModRar-Setup.exe
+            ModRar-Portable.zip
+
+      - uses: softprops/action-gh-release@v2
+        if: github.event_name == 'release'
+        with:
+          tag_name: ${{ github.event.release.tag_name }}
+          files: |
+            ModRar-Setup.exe
+            ModRar-Portable.zip
